@@ -855,7 +855,8 @@ function renderMonthGrid(group){
     const selCls = `${rangeAnchor===dateStr ? ' range-anchor' : ''}${rangeSet && rangeSet.has(dateStr) ? ' range-sel' : ''}`;
     const isFam = dateStr === famDayStr;
     html += `<button class="cell ${dateStr===todayS?'today':''}${hasMemo?' has-memo':''}${hasTag?' has-tag':''}${hol?' is-holiday':''}${special?' is-special':''}${longRun?' long-run':''}${isFam?' is-familyday':''}${joinCls}${selCls}" data-date="${dateStr}" style="--tint:${tint}">
-      <span class="cell-top"><span class="dnum ${dnumCls}">${d}</span>${holHtml}${tagHtml}${isFam ? `<span class="fam-mark" title="${escapeHtml(famHint)}">패데</span>` : ''}</span>
+      <span class="cell-top"><span class="dnum ${dnumCls}">${d}</span>${tagHtml}${isFam ? `<span class="fam-mark" title="${escapeHtml(famHint)}">패데</span>` : ''}</span>
+      ${holHtml}
       ${badge}
       ${isOverride(dateStr, group) ? '<span class="dot-ov"></span>' : ''}
       ${memo ? `<span class="memo-pin" aria-hidden="true"></span><span class="cell-memo${runCls}" title="${escapeHtml(runTitle)}">${showsText ? escapeHtml(memo) : ''}</span>` : '<span class="cell-memo-slot" aria-hidden="true"></span>'}

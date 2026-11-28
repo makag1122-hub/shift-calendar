@@ -566,15 +566,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 }
 .cell{
   position: relative;
-  border:1px solid var(--line);
-  background:var(--tint, transparent);
-  border-radius:7px;
+  /* 갤럭시 캘린더처럼 — 칸마다 테두리와 색 타일을 두르면 달력이 아니라 표로 보인다.
+     날짜는 가운데, 근무와 메모는 일정 칩으로. 색은 칩이 들고 간다. */
+  border:0;
+  background:transparent;
+  border-radius:8px;
   min-height: 0;
   height: var(--cell-h);
-  padding:4px 2px 3px;
+  padding:3px 2px 3px;
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  grid-template-rows:16px var(--cell-shift-h) minmax(0,1fr);
+  grid-template-rows:19px auto var(--cell-shift-h) minmax(0,1fr);
   align-content:start;
   justify-items:center;
   gap:var(--cell-row-gap);
@@ -583,8 +585,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   overflow:hidden;
   user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
 }
-.cell:hover{ border-color:color-mix(in srgb, var(--brand) 24%, var(--line)); }
-.cell:active{ transform: scale(.96); }
+.cell:hover{ background:color-mix(in srgb, var(--brand) 7%, transparent); }
+.cell:active{ background:color-mix(in srgb, var(--brand) 13%, transparent); }
 /* 미는 중에는 칸이 눌린 것처럼 보이지 않게 하고, 글자가 끌려 선택되지 않게 한다. */
 .grid.swiping{ cursor: grabbing; }
 .grid.swiping .cell:active{ transform: none; }
@@ -595,18 +597,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   .grid{ transition: none !important; }
 }
 .cell.empty{ background: transparent; pointer-events:none; }
-.cell.has-memo{
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 55%, transparent), color-mix(in srgb, var(--surface) 12%, transparent) 52%),
-    var(--tint, transparent);
-}
+/* 메모가 있다고 칸 전체를 칠하지 않는다 — 메모는 아래 칩으로 보인다. */
 .dnum{
   grid-column:1;
-  justify-self:start;
+  justify-self:center;
   align-self:center;
-  font-size:11.5px;
-  line-height:15px;
-  font-weight:800;
+  min-width:18px;
+  height:18px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px;
+  line-height:18px;
+  font-weight:700;
   color: var(--ink);
 }
 .dnum.sun{ color: var(--sun); }
@@ -614,18 +616,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 /* 날짜 + 공휴일 이름 한 줄 */
 .cell-top{
   grid-row:1; grid-column:1;
-  display:grid;
-  grid-template-columns:auto minmax(0,1fr) auto;
+  position:relative;
+  display:flex;
   align-items:center;
+  justify-content:center;
   gap:1px;
   width:100%; min-width:0; height:16px;
 }
 /* 공휴일: 날짜 옆에 이름을 작게 적고, 칸 바탕에도 옅은 빨간 기운을 준다.
    (칸이 좁아 긴 이름은 줄임표로 잘리고, 전체 이름은 달력 아래 목록·날짜 상세에 나온다) */
 .cell-hol{
-  grid-column:2;
-  justify-self:start;
+  grid-row:2; grid-column:1;
+  justify-self:center;
   align-self:center;
+  text-align:center;
   min-width:0;
   max-width:100%;
   overflow:hidden;
@@ -641,28 +645,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 /* 태그(지근·지휴·특근)가 있는 칸은 자리가 없다 — 이름 대신 빨간 날짜·바탕으로만 알리고,
    전체 이름은 달력 아래 '이번 달 공휴일' 목록에서 읽는다. */
 .cell.has-tag .cell-hol{ display:none; }
-.cell.is-holiday{
-  border-color:color-mix(in srgb, var(--sun) 26%, var(--line));
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--sun) 9%, transparent), transparent 46%),
-    var(--tint, transparent);
-}
-.cell.is-holiday.has-memo{
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--sun) 9%, transparent), transparent 46%),
-    linear-gradient(180deg, color-mix(in srgb, var(--surface) 55%, transparent), color-mix(in srgb, var(--surface) 12%, transparent) 52%),
-    var(--tint, transparent);
-}
+/* 공휴일은 칸을 칠하는 대신 날짜를 빨갛게 하고 이름을 아래에 적는다(.cell-hol). */
 /* 명절 편성(정규 패턴과 다른 날): 위쪽 보라 라인 */
-.cell.is-special{ box-shadow:inset 0 3px 0 rgba(70,84,197,.52); }
+.cell.is-special{ box-shadow:inset 0 2px 0 rgba(70,84,197,.5); }
 /* 6일 이상 연속근무: 아래쪽 주황 라인 */
-.cell.long-run{ box-shadow: inset 0 -3px 0 rgba(245,158,11,.7); }
-.cell.is-special.long-run{ box-shadow: inset 0 3px 0 rgba(99,102,241,.55), inset 0 -3px 0 rgba(245,158,11,.7); }
+.cell.long-run{ box-shadow: inset 0 -2px 0 rgba(245,158,11,.65); }
+.cell.is-special.long-run{ box-shadow: inset 0 2px 0 rgba(99,102,241,.55), inset 0 -2px 0 rgba(245,158,11,.65); }
 .badge{
   grid-column:1;
   align-self:center;
   display:flex;
-  grid-row:2;
+  grid-row:3;
   justify-self:stretch;
   width:auto;
   max-width:none;
@@ -677,8 +670,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 .badge.none{ background: var(--surface-2); color:var(--ink-faint); }
-.cell.today{ outline: 2px solid var(--brand); outline-offset: -2px; }
-.cell.today .dnum{ color: var(--brand); font-weight: 800; }
+/* 오늘은 칸을 두르지 않고 날짜에 동그라미를 씌운다 — 달력의 기본 표시다. */
+.cell.today .dnum{ background: var(--brand); color: var(--on-accent); font-weight: 800; }
 
 .dot-ov{
   position:absolute;
@@ -691,9 +684,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   box-shadow:0 0 0 1px color-mix(in srgb, var(--card) 80%, transparent);
 }
 .fam-mark{
-  grid-column:3;
-  justify-self:end;
-  align-self:center;
+  position:absolute; right:0; top:0;
   flex:none;
   padding:0 3px;
   border-radius:4px;
@@ -715,8 +706,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   font-size:9px; font-weight:800; color:#fff; background:#dc2626;
   padding:0 6px; border-radius:0; line-height:1.6; letter-spacing:-.3px; }
 .cell-tag{
-  grid-column:3;
-  justify-self:end;
+  position:absolute; right:0; top:0;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -737,7 +727,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 }
 .cell-memo{
   grid-column:1;
-  grid-row:3;
+  grid-row:4;
   align-self:stretch;
   display:-webkit-box;
   justify-self:stretch;
@@ -783,8 +773,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 .cell-memo.memo-run{
   position:relative;
   z-index:1;
-  background:color-mix(in srgb, var(--brand) 20%, var(--surface));
-  color:var(--ink);
+  /* 칸 높이를 다 쓰지 않는다. 열두 칸을 통째로 칠하면 달력이 아니라 색칠한 표가 된다 —
+     일정 하나는 한 줄짜리 띠로 충분하다(사용자 의견 2026-11-28). */
+  align-self:start;
+  height:auto;
+  min-height:14px;
+  padding:2px 4px;
+  -webkit-line-clamp:1;
+  line-clamp:1;
+  background:var(--brand);
+  color:var(--on-accent);
+  font-weight:800;
 }
 .cell-memo.memo-run.joins-left{
   margin-left:-5px;
@@ -802,7 +801,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 .cell-memo.memo-run.run-quiet{ color:transparent; }
 .cell-memo-slot{
   grid-column:1;
-  grid-row:3;
+  grid-row:4;
   display:block;
   min-width:0;
 }

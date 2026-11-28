@@ -36,9 +36,29 @@ assert(
   app.includes('${DESIG[ti.tag].short}</span>'),
   '달력 카드의 정산 태그가 지근·지휴·특근 공통 라벨이 아닙니다.'
 );
+/* 갤럭시 캘린더처럼 — 날짜는 칸 가운데 위, 공휴일 이름은 그 아래 줄에 따로 적는다.
+   한 칸에 네 가지를 한 줄로 욱여넣던 구조는 2026-11-28 에 풀었다. */
 assert(
-  app.includes('<span class="cell-top"><span class="dnum ${dnumCls}">${d}</span>${holHtml}${tagHtml}${isFam'),
-  '날짜 · 공휴일명 · 정산 태그 · 패밀리데이 한 줄 구조가 변경됐습니다.'
+  app.includes('<span class="cell-top"><span class="dnum ${dnumCls}">${d}</span>${tagHtml}${isFam'),
+  '날짜 줄에 정산 태그와 패밀리데이 표시가 함께 있지 않습니다.'
+);
+assert(
+  /<\/span>\s*\$\{holHtml\}/.test(app),
+  '공휴일 이름이 날짜 아래 제 줄에 있지 않습니다.'
+);
+const cellRule = css.slice(css.indexOf('.cell{'), css.indexOf('.cell:hover'));
+assert(
+  /border:\s*0/.test(cellRule) && /background:\s*transparent/.test(cellRule),
+  '달력 칸이 아직 테두리와 색 타일로 둘러싸여 있습니다 — 달력이 아니라 표로 보입니다.'
+);
+assert(
+  /\.cell\.today \.dnum\{[^}]*border-radius|\.dnum\{[^}]*border-radius:\s*50%/.test(css),
+  '오늘 날짜가 동그라미로 표시되지 않습니다.'
+);
+const runRule = css.slice(css.indexOf('.cell-memo.memo-run{'), css.indexOf('.cell-memo.memo-run.joins-left'));
+assert(
+  /-webkit-line-clamp:\s*1/.test(runRule) && /align-self:\s*start/.test(runRule),
+  '여러 날짜리 일정이 칸을 통째로 칠합니다 — 한 줄짜리 띠여야 합니다.'
 );
 /* 패밀리데이는 하트 그림 대신 글자로 적는다(사용자 요청 2026-11-26). */
 assert(
@@ -312,10 +332,20 @@ assert(
   app.includes('<span class="sh-hol">🔴 ${escapeHtml(hol)}</span>'),
   '날짜 상세창에서 공휴일명을 확인할 수 없습니다.'
 );
+/* 날짜 줄은 날짜를 가운데 두고, 태그·패밀리데이는 그 위에 띄운다
+   (예전의 3칸 고정 행 구조는 갤럭시 캘린더식으로 바꾸면서 없앴다). */
+const topRule = css.slice(css.indexOf('.cell-top{'), css.indexOf('}', css.indexOf('.cell-top{')));
 assert(
-  css.includes('grid-template-columns:auto minmax(0,1fr) auto;'),
-  '날짜·정산 태그의 고정 행 구조가 없습니다.'
+  /justify-content:\s*center/.test(topRule) && /position:\s*relative/.test(topRule),
+  '날짜가 칸 가운데에 놓이지 않습니다.'
 );
+['.cell-tag{', '.fam-mark{'].forEach(sel => {
+  const rule = css.slice(css.indexOf(sel), css.indexOf('}', css.indexOf(sel)));
+  assert(
+    /position:\s*absolute/.test(rule),
+    `${sel} 이 날짜를 가운데에서 밀어냅니다.`
+  );
+});
 assert(
   !css.includes('border-left:2px solid rgba(182,107,22,.58)'),
   '달력 메모에 장식성 세로선이 다시 생겼습니다.'
