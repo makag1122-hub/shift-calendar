@@ -116,6 +116,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
    읽히지 않았다. 보기 전환은 아래 탭이 맡고, 이 줄은 조 선택만 맡는다. */
 .group-bar{
   display:flex; align-items:center; gap:8px;
+  flex:1 1 auto;
   min-width:0;
   margin:0;
 }
@@ -557,9 +558,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
      줄 사이 간격까지 빼고 나눠, 첫 화면이 달력으로 꽉 차되 넘치지는 않게 한다.
      화면이 작은 폰에서는 아래 한계값까지만 줄어들어 글씨가 읽히는 선을 지킨다. */
   --rows: 6;
-  /* 224px = 머리글 두 줄 · 월 이동 · 요일줄 · 안내문 · 카드 여백.
+  /* 184px = 머리글 한 줄 · 월 이동 · 요일줄 · 안내문 · 카드 여백.
      달력 탭에는 이제 달력만 있으므로(공휴일·요약·범례는 다른 탭) 상한을 128px로 올렸다. */
-  --cell-h: clamp(56px, calc((100dvh - 224px - var(--safe-top) - var(--safe-bottom) - var(--tabbar-h) - (var(--rows) - 1) * var(--cell-gap)) / var(--rows)), 128px);
+  --cell-h: clamp(56px, calc((100dvh - 184px - var(--safe-top) - var(--safe-bottom) - var(--tabbar-h) - (var(--rows) - 1) * var(--cell-gap)) / var(--rows)), 128px);
   --cell-gap: 1px;
   --cell-pad-x: 1px;
   --cell-shift-h: 17px;   /* 칸이 커져도 근무 칩 높이는 그대로 — 늘어난 자리는 메모가 쓴다 */
@@ -569,13 +570,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   grid-auto-rows: var(--cell-h);
   gap: var(--cell-gap);
   /* 줄이 없으면 글씨가 허공에 뜬 것처럼 보인다(사용자 의견 2026-11-28).
-     칸마다 테두리를 두르면 다시 표가 되므로, 달력 바닥에 주 단위 가로줄만 긋는다.
-     줄 간격은 칸 높이 + 칸 사이 간격이라 칸이 줄거나 늘어도 따라온다. */
-  background-image: repeating-linear-gradient(
-    to bottom,
-    var(--grid-line) 0 1px,
-    transparent 1px calc(var(--cell-h) + var(--cell-gap))
-  );
+     칸마다 테두리를 두르면 다시 표가 되므로, 줄은 달력 바닥에 긋는다.
+
+     세로줄: 칸 하나의 간격은 (전체 너비 + 칸 사이 간격) / 7 이다
+             (너비 = 칸 7개 + 사이 간격 6개). 왼쪽으로 1px 밀어 맨 왼쪽 줄은
+             화면 밖으로 보내고, 칸과 칸 사이에만 줄이 남게 한다.
+     가로줄: 간격이 칸 높이 + 칸 사이 간격이라 칸이 줄거나 늘어도 따라온다. */
+  background-image:
+    linear-gradient(to right, var(--grid-line) 0 1px, transparent 1px),
+    repeating-linear-gradient(
+      to bottom,
+      var(--grid-line) 0 1px,
+      transparent 1px calc(var(--cell-h) + var(--cell-gap))
+    );
+  background-size: calc((100% + var(--cell-gap)) / 7) 100%, auto;
+  background-position: -1px 0, 0 0;
+  background-repeat: repeat-x, repeat;
 }
 .cell{
   position: relative;
@@ -847,7 +857,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   .team-grid{ gap:5px; }
   .team-item{ min-height:58px; padding:7px 6px; }
   .grid{
-    --cell-h: clamp(52px, calc((100dvh - 206px - var(--safe-top) - var(--safe-bottom) - var(--tabbar-h) - (var(--rows) - 1) * var(--cell-gap)) / var(--rows)), 112px);
+    --cell-h: clamp(52px, calc((100dvh - 170px - var(--safe-top) - var(--safe-bottom) - var(--tabbar-h) - (var(--rows) - 1) * var(--cell-gap)) / var(--rows)), 112px);
     --cell-shift-h:16px; --cell-row-gap:3px; --cell-gap:1px;
   }
   .cell{ border-radius:6px; padding-inline:2px; }

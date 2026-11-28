@@ -882,6 +882,7 @@ function renderMonthGrid(group){
    그래서 가정을 고치는 대신, 그린 뒤에 넘친 만큼을 재서 그만큼만 줄인다.
    글자가 안 읽힐 만큼 작아지면 거기서 멈추고 넘치게 둔다 — 그때는 스크롤해서 본다. */
 const MIN_CELL_H = 44;
+const MAX_CELL_H = 168;
 function syncCellHeight(){
   const grid = $('grid');
   const panel = $('singleCalendar');
@@ -890,8 +891,10 @@ function syncCellHeight(){
   grid.style.removeProperty('--cell-h');   // 먼저 CSS 계산값으로 되돌린다(계속 줄어들지 않게)
   const rows = Number(getComputedStyle(grid).getPropertyValue('--rows')) || 6;
   const limit = (tabbar && !tabbar.hidden ? tabbar.getBoundingClientRect().top : window.innerHeight) - 6;
+  /* 남으면 늘리고 넘치면 줄인다. 예전에는 넘칠 때만 줄여서, 화면이 큰 폰에서는
+     달력 아래와 하단 탭 사이가 휑하게 비었다(사용자 의견 2026-11-28). */
   const overflow = panel.getBoundingClientRect().bottom - limit;
-  if(overflow <= 0 || rows < 1) return;
+  if(rows < 1 || Math.abs(overflow) < 2) return;
   /* 칸 높이에서 직접 뺀다. 달력 전체 높이를 줄 수로 나누면 칸 사이 간격까지
      칸 몫으로 쳐서 덜 줄어든다 — 그래서 한 번에 안 맞았다. */
   const cell = grid.querySelector('.cell');
@@ -899,6 +902,8 @@ function syncCellHeight(){
   const cellHeight = cell.getBoundingClientRect().height;
   const next = Math.floor(cellHeight - overflow / rows);
   if(next < MIN_CELL_H) return;   // 더 줄이면 글씨가 안 읽힌다 — 넘치게 두고 스크롤로 본다
+  if(next > MAX_CELL_H) return;   // 태블릿에서 한 칸이 손바닥만 해지지 않게
+  if(Math.round(next) === Math.round(cellHeight)) return;
   grid.style.setProperty('--cell-h', `${next}px`);
   /* 한 번에 딱 맞지 않을 수 있다(칸 높이 말고도 반올림·여백이 섞여 있다).
      다음 프레임에 한 번 더 재서 맞춘다. 두 번째 패스에서는 넘치지 않으면 그냥 끝난다. */

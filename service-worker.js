@@ -1,6 +1,6 @@
 'use strict';
 
-const ASSET_VERSION = '20261128g';
+const ASSET_VERSION = '20261128h';
 const CACHE_NAME = `shift-calendar-v${ASSET_VERSION}-cache-safe`;
 const APP_SHELL = [
   './',

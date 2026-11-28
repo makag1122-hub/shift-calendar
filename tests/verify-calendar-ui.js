@@ -543,6 +543,15 @@ assert(
   /repeating-linear-gradient/.test(gridRule) && gridRule.includes('var(--cell-gap)'),
   '주 단위 가로줄이 없습니다 — 글씨가 허공에 뜬 것처럼 보입니다.'
 );
+/* 세로 칸 구분선 — 칸 하나의 간격은 (전체 너비 + 칸 사이 간격) / 7 이다. */
+assert(
+  /background-size:\s*calc\(\(100% \+ var\(--cell-gap\)\) \/ 7\)/.test(gridRule),
+  '세로 칸 구분선이 없거나 칸 너비와 어긋납니다.'
+);
+assert(
+  /background-position:\s*-1px 0/.test(gridRule),
+  '맨 왼쪽에 줄이 남아 달력이 상자처럼 보입니다.'
+);
 assert(
   /border-bottom:\s*1px solid var\(--line\)/.test(
     css.slice(css.indexOf('.weekdays{'), css.indexOf('.wd{'))

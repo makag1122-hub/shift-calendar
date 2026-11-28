@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icons/icon-192-v2.png" />
   <link rel="apple-touch-icon" href="icons/icon-180-v2.png" />
-  <link rel="stylesheet" href="style.css?v=20261128g" />
+  <link rel="stylesheet" href="style.css?v=20261128h" />
   <script>
     /* 화면이 그려지기 전에 테마를 정한다. app.js 를 기다리면 어두운 화면에서
        흰 화면이 한 번 번쩍인다. '자동'이면 기기 설정을 따른다. */
@@ -30,23 +30,16 @@
 </head>
 <body>
   <div class="app">
-    <!-- 상단 헤더: 브랜드 줄 + 내 조 선택 줄 -->
+    <!-- 상단 헤더: 내 조 선택과 설정을 한 줄에. 앱 이름 줄은 없앴다 —
+         폰에서는 늘 같은 글자가 한 줄을 차지해 달력이 쓸 높이를 먹었다. -->
     <header class="app-header">
       <div class="header-top">
-        <div class="brand">
-          <img class="brand-logo" src="icons/icon-192-v2.png" alt="" />
-          <div class="brand-text">
-            <h1>교대캘린더</h1>
-            <p class="brand-sub">4조 3교대 · 오피스조 · 근무표와 메모</p>
-          </div>
-        </div>
+        <nav class="group-bar" id="groupBar" aria-label="내 조 선택">
+          <span class="group-bar-label">내 조</span>
+          <div class="group-bar-chips" id="groupBarChips"></div>
+        </nav>
         <button class="icon-btn" id="btnSettings" aria-label="설정">⚙</button>
       </div>
-      <!-- 내 조 선택 — 다섯 개 조를 모두 왼쪽에 펼쳐 둔다(설정에서도 바꿀 수 있다) -->
-      <nav class="group-bar" id="groupBar" aria-label="내 조 선택">
-        <span class="group-bar-label">내 조</span>
-        <div class="group-bar-chips" id="groupBarChips"></div>
-      </nav>
     </header>
 
     <!-- 공유 보기 + 공동 메모 배너 -->
@@ -233,9 +226,9 @@
   </div>
 
   <script src="qrcode.js?v=20260715a"></script>
-  <script src="sync-config.js?v=20261128g"></script>
-  <script src="sync.js?v=20261128g"></script>
-  <script src="app.js?v=20261128g"></script>
+  <script src="sync-config.js?v=20261128h"></script>
+  <script src="sync.js?v=20261128h"></script>
+  <script src="app.js?v=20261128h"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', () => {
@@ -245,7 +238,7 @@
           refreshed = true;
           window.location.reload();
         });
-        navigator.serviceWorker.register('./service-worker.js?v=20261128g', { updateViaCache:'none' })
+        navigator.serviceWorker.register('./service-worker.js?v=20261128h', { updateViaCache:'none' })
           .then((registration) => registration.update())
           .catch((error) => console.warn('Service worker registration failed:', error));
       });
