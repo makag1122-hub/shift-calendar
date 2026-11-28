@@ -1,6 +1,6 @@
 {
-  "versionCode": 29,
-  "versionName": "1.24.2",
+  "versionCode": 30,
+  "versionName": "1.24.3",
   "apkUrl": "https://github.com/makag1122-hub/shift-calendar/releases/latest/download/shift-calendar-widget.apk",
-  "notes": "위젯을 고르는 목록에서 세 위젯의 이름이 따로 보입니다 — 내 조 달력 / 전체 조 주간표 / 큰 달력 + 전체 조. 위젯이 처음 뜰 때의 조 표시도 O조로 맞췄습니다."
+  "notes": "홈 화면 위젯의 날짜 칸이 빈 줄 없이 위젯 높이를 다 씁니다. 5주로 끝나는 달에서 맨 아래 한 줄이 비던 것을 고쳤습니다."
 }
