@@ -13,9 +13,13 @@ function assert(condition, message){
   if(!condition) throw new Error(message);
 }
 
-/* 2026-11-26: 공휴일을 더 잘 보이게 해달라는 요청 — 칸에 짧은 이름을 다시 넣되,
-   태그가 있는 칸에서는 CSS로 감추고, 전체 이름은 달력 아래 목록에서 읽게 했습니다. */
-assert(app.includes('class="cell-hol"'), '달력 칸에 공휴일 이름이 표시되지 않습니다.');
+/* 공휴일도 그날의 일정이다 — 날짜 밑에 따로 적지 않고 근무·메모와 같은 칩으로 쌓는다
+   (2026-11-28 사용자 요청). 전체 이름은 달력 아래 목록에서 읽는다. */
+assert(app.includes('class="chip-hol"'), '달력 칸에 공휴일 이름이 표시되지 않습니다.');
+assert(
+  /<span class="cell-ev">\$\{holHtml\}/.test(app),
+  '공휴일 칩이 메모와 같은 일정 묶음에 들어 있지 않습니다.'
+);
 assert(app.includes('function holidayShort('), '달력 칸에 쓸 짧은 공휴일 이름 규칙이 없습니다.');
 assert(
   css.includes('.cell.has-tag .cell-hol{ display:none; }'),
@@ -42,10 +46,7 @@ assert(
   app.includes('<span class="cell-top"><span class="dnum ${dnumCls}">${d}</span>${tagHtml}${isFam'),
   '날짜 줄에 정산 태그와 패밀리데이 표시가 함께 있지 않습니다.'
 );
-assert(
-  /<\/span>\s*\$\{holHtml\}/.test(app),
-  '공휴일 이름이 날짜 아래 제 줄에 있지 않습니다.'
-);
+
 const cellRule = css.slice(css.indexOf('.cell{'), css.indexOf('.cell:hover'));
 assert(
   /border:\s*0/.test(cellRule) && /background:\s*transparent/.test(cellRule),
@@ -57,7 +58,7 @@ assert(
 );
 const runRule = css.slice(css.indexOf('.cell-memo.memo-run{'), css.indexOf('.cell-memo.memo-run.joins-left'));
 assert(
-  /-webkit-line-clamp:\s*1/.test(runRule) && /align-self:\s*start/.test(runRule),
+  /-webkit-line-clamp:\s*1/.test(runRule) && /flex:\s*none/.test(runRule),
   '여러 날짜리 일정이 칸을 통째로 칠합니다 — 한 줄짜리 띠여야 합니다.'
 );
 /* 패밀리데이는 하트 그림 대신 글자로 적는다(사용자 요청 2026-11-26). */
@@ -336,16 +337,17 @@ assert(
    (예전의 3칸 고정 행 구조는 갤럭시 캘린더식으로 바꾸면서 없앴다). */
 const topRule = css.slice(css.indexOf('.cell-top{'), css.indexOf('}', css.indexOf('.cell-top{')));
 assert(
-  /justify-content:\s*center/.test(topRule) && /position:\s*relative/.test(topRule),
+  /grid-template-columns:\s*1fr auto 1fr/.test(topRule),
   '날짜가 칸 가운데에 놓이지 않습니다.'
 );
-['.cell-tag{', '.fam-mark{'].forEach(sel => {
-  const rule = css.slice(css.indexOf(sel), css.indexOf('}', css.indexOf(sel)));
-  assert(
-    /position:\s*absolute/.test(rule),
-    `${sel} 이 날짜를 가운데에서 밀어냅니다.`
-  );
-});
+const dnumRule = css.slice(css.indexOf('.dnum{'), css.indexOf('}', css.indexOf('.dnum{')));
+assert(/grid-column:\s*2/.test(dnumRule), '날짜가 가운데 칸에 있지 않습니다.');
+/* 표시를 날짜 위에 띄우면 두 자리 날짜를 덮는다 — 20일에서 '패데'가 날짜를 가렸다.
+   양옆 칸에 각각 둬서 겹치지 않게 한다. */
+const tagRule = css.slice(css.indexOf('.cell-tag{'), css.indexOf('}', css.indexOf('.cell-tag{')));
+const famRule = css.slice(css.indexOf('.fam-mark{'), css.indexOf('}', css.indexOf('.fam-mark{')));
+assert(/grid-column:\s*3/.test(tagRule), '정산 태그가 날짜를 덮습니다.');
+assert(/grid-column:\s*1/.test(famRule), '패밀리데이 표시가 날짜나 태그를 덮습니다.');
 assert(
   !css.includes('border-left:2px solid rgba(182,107,22,.58)'),
   '달력 메모에 장식성 세로선이 다시 생겼습니다.'
@@ -523,13 +525,46 @@ assert(
 /* 띠가 칸 사이 틈을 건너가지 못하면 끊겨 보인다. */
 const bandRules = css.slice(css.indexOf('.cell-memo.memo-run{'), css.indexOf('.cell-memo-slot{'));
 assert(
-  /z-index:\s*1/.test(bandRules) && /margin-left:\s*-\d/.test(bandRules) && /margin-right:\s*-\d/.test(bandRules),
+  /z-index:\s*1/.test(bandRules)
+  && /margin-left:\s*calc\(-1/.test(bandRules)
+  && /margin-right:\s*calc\(-1/.test(bandRules),
   '이어진 띠가 칸 사이에서 끊깁니다(음수 여백과 z-index 가 필요합니다).'
 );
 /* 메모 탭에서도 한 줄로 묶여야 한다. */
 assert(
   app.includes('memo-span') && /shortDateText\(run\.start\)/.test(app),
   '메모 탭에서 여러 날짜리 일정이 날마다 따로 나열됩니다.'
+);
+
+/* ---------- 줄과 간격 (사용자 의견 2026-11-28) ----------
+   "줄을 쳐주면 좋을듯", "칩이 둥글어서 날짜 사이가 뜬다 — 미세하게 떨어진 것처럼" */
+const gridRule = css.slice(css.indexOf('.grid{'), css.indexOf('.cell{'));
+assert(
+  /repeating-linear-gradient/.test(gridRule) && gridRule.includes('var(--cell-gap)'),
+  '주 단위 가로줄이 없습니다 — 글씨가 허공에 뜬 것처럼 보입니다.'
+);
+assert(
+  /border-bottom:\s*1px solid var\(--line\)/.test(
+    css.slice(css.indexOf('.weekdays{'), css.indexOf('.wd{'))
+  ),
+  '요일 줄 아래 선이 없습니다.'
+);
+const cellGap = Number((css.match(/--cell-gap:\s*(\d+)px/) || [])[1]);
+assert(cellGap > 0 && cellGap <= 2, `날짜 사이가 벌어져 있습니다: ${cellGap}px`);
+/* 칩 모서리가 둥글면 칸 사이가 더 떠 보인다 — 각지게 둔다. */
+[['.badge{', 4], ['.chip-hol{', 3], ['.cell-memo{', 3]].forEach(([sel, max]) => {
+  const rule = css.slice(css.indexOf(sel), css.indexOf('}', css.indexOf(sel)));
+  const radius = Number((rule.match(/border-radius:\s*([\d.]+)px/) || [])[1]);
+  assert(
+    radius > 0 && radius <= max,
+    `${sel} 모서리가 둥급니다(${radius}px) — 날짜 사이가 떠 보입니다.`
+  );
+});
+/* 띠가 칸 밖으로 나가는 양은 칸 간격·여백에서 끌어와야 한다.
+   숫자로 박아 두면 간격을 바꾼 날 띠가 끊기거나 겹친다. */
+assert(
+  /margin-left:\s*calc\(-1 \* \(var\(--cell-gap\) \+ var\(--cell-pad-x\)\)\)/.test(css),
+  '이어진 띠의 번짐 폭이 칸 간격과 따로 놉니다.'
 );
 
 console.log('달력 카드 정보 구조 검사 통과');

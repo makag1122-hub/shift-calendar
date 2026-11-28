@@ -830,8 +830,9 @@ function renderMonthGrid(group){
       : `<span class="badge none">-</span>`;
     const hol = holidayName(dateStr);
     const dnumCls = (hol || dow===0) ? 'sun' : (dow===6 ? 'sat' : '');
+    /* 공휴일도 그날의 일정이다 — 날짜 밑에 따로 적지 않고 근무·메모와 같은 칩으로 쌓는다. */
     const holHtml = hol
-      ? `<span class="cell-hol" title="${escapeHtml(hol)}">${escapeHtml(holidayShort(hol))}</span>`
+      ? `<span class="chip-hol" title="${escapeHtml(hol)}">${escapeHtml(holidayShort(hol))}</span>`
       : '';
     const memo = memos[dateStr];
     const hasMemo = !!memo;
@@ -856,10 +857,9 @@ function renderMonthGrid(group){
     const isFam = dateStr === famDayStr;
     html += `<button class="cell ${dateStr===todayS?'today':''}${hasMemo?' has-memo':''}${hasTag?' has-tag':''}${hol?' is-holiday':''}${special?' is-special':''}${longRun?' long-run':''}${isFam?' is-familyday':''}${joinCls}${selCls}" data-date="${dateStr}" style="--tint:${tint}">
       <span class="cell-top"><span class="dnum ${dnumCls}">${d}</span>${tagHtml}${isFam ? `<span class="fam-mark" title="${escapeHtml(famHint)}">패데</span>` : ''}</span>
-      ${holHtml}
       ${badge}
       ${isOverride(dateStr, group) ? '<span class="dot-ov"></span>' : ''}
-      ${memo ? `<span class="memo-pin" aria-hidden="true"></span><span class="cell-memo${runCls}" title="${escapeHtml(runTitle)}">${showsText ? escapeHtml(memo) : ''}</span>` : '<span class="cell-memo-slot" aria-hidden="true"></span>'}
+      <span class="cell-ev">${holHtml}${memo ? `<span class="cell-memo${runCls}" title="${escapeHtml(runTitle)}">${showsText ? escapeHtml(memo) : ''}</span>` : ''}</span>
     </button>`;
   }
   const gridEl = $('grid');
