@@ -40,6 +40,65 @@ final class CalendarWidgetRenderer {
     private static int monthRows(int firstColumn, int daysInMonth) {
         return (int) Math.ceil((firstColumn + daysInMonth) / 7.0);
     }
+
+    /**
+     * 달력 격자선. 칸마다 테두리를 두르는 대신 줄만 긋습니다(웹 달력과 같은 모양).
+     * 맨 왼쪽·오른쪽과 맨 아래에는 긋지 않습니다 — 그러면 달력이 상자처럼 보입니다.
+     */
+    private static void drawCalendarGrid(
+            Canvas canvas,
+            Paint paint,
+            float width,
+            float headerHeight,
+            float rowHeight,
+            int rows
+    ) {
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1f);
+        paint.setColor(COLOR_GRID);
+        for (int row = 0; row <= rows; row++) {
+            float y = headerHeight + row * rowHeight;
+            canvas.drawLine(0f, y, width, y, paint);
+        }
+        float columnWidth = width / 7f;
+        float top = headerHeight;
+        float bottom = headerHeight + rows * rowHeight;
+        for (int column = 1; column < 7; column++) {
+            float x = column * columnWidth;
+            canvas.drawLine(x, top, x, bottom, paint);
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** 그 날의 메모(앞뒤 비교용). 달을 벗어나면 빈 글자입니다. */
+    private static String memoOn(JSONArray days, int day, int daysInMonth) {
+        if (day < 1 || day > daysInMonth) {
+            return "";
+        }
+        return memoText(days == null ? null : days.optJSONArray(day - 1)).trim();
+    }
+
+    /**
+     * 며칠에 걸친 일정의 시작·끝 날짜입니다. 기간 메모는 같은 글이 날마다 똑같이
+     * 저장되므로, 앞뒤 날의 글이 같은지만 보면 이어진 일정인지 알 수 있습니다.
+     * 달을 넘어가는 일정은 이 달 안에서만 이어집니다(스냅샷이 달 단위라서).
+     * 결과는 {시작일, 끝일}.
+     */
+    private static int[] memoRun(JSONArray days, int day, int daysInMonth) {
+        String memo = memoOn(days, day, daysInMonth);
+        if (memo.isEmpty()) {
+            return new int[]{day, day};
+        }
+        int start = day;
+        while (memoOn(days, start - 1, daysInMonth).equals(memo)) {
+            start--;
+        }
+        int end = day;
+        while (memoOn(days, end + 1, daysInMonth).equals(memo)) {
+            end++;
+        }
+        return new int[]{start, end};
+    }
     /*
      * 6행 7열 큰 달력 위젯입니다. 칸마다 메모를 두 줄까지 보여 주려면
      * 기본 월간 위젯(560)보다 넓어야 합니다.
@@ -74,6 +133,9 @@ final class CalendarWidgetRenderer {
     private static final int COLOR_INK = Color.rgb(31, 37, 51);
     private static final int COLOR_INK_SOFT = Color.rgb(100, 116, 139);
     private static final int COLOR_LINE = Color.rgb(225, 230, 239);
+    /* 주·요일을 가르는 격자선. 칸마다 상자를 두르면 달력이 아니라 표로 보이므로
+       웹과 같이 선만 긋는다. 칸 테두리색보다 또렷해야 눈에 든다. */
+    private static final int COLOR_GRID = Color.rgb(198, 206, 221);
     private static final int COLOR_SURFACE = Color.rgb(255, 255, 255);
     private static final int COLOR_SUNDAY = Color.rgb(214, 70, 57);
     private static final int COLOR_SATURDAY = Color.rgb(48, 105, 184);
@@ -83,6 +145,8 @@ final class CalendarWidgetRenderer {
      * 8~10px로 작게 들어가는 글자라 본문보다 오히려 진해야 눈에 들어옵니다.
      */
     private static final int COLOR_MEMO_TEXT = Color.rgb(24, 30, 42);
+    /** 하루짜리 메모 칩의 바탕 — 글이 칸 위에 떠 보이지 않게 옅게 깔아 둔다. */
+    private static final int COLOR_MEMO_BG = Color.rgb(237, 240, 247);
     private static final Typeface TYPEFACE_BOLD =
             Typeface.create("sans-serif", Typeface.BOLD);
     private static final Typeface TYPEFACE_MEDIUM =
@@ -407,20 +471,17 @@ final class CalendarWidgetRenderer {
         first.set(year, month, 1, 12, 0, 0);
         int firstColumn = first.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
         int daysInMonth = first.getActualMaximum(Calendar.DAY_OF_MONTH);
+        int rows = monthRows(firstColumn, daysInMonth);
         float columnWidth = width / 7f;
-        float rowHeight =
-                (height - MONTH_ALL_HEADER_HEIGHT) / (float) monthRows(firstColumn, daysInMonth);
+        float rowHeight = (height - MONTH_ALL_HEADER_HEIGHT) / (float) rows;
 
         Calendar today = Calendar.getInstance();
         boolean currentMonth =
                 today.get(Calendar.YEAR) == year && today.get(Calendar.MONTH) == month;
 
-        /*
-         * 아래 띠가 보는 주를 달력에도 표시하려고 줄 전체를 칠했다가 테두리로 바꿨는데,
-         * 둘 다 오늘 칸 테두리와 경쟁해서 "오늘이 어느 날인지" 가 흐려졌습니다.
-         * 주간 표시는 띠 카드 머리글("8/9 ~ 8/15")이 이미 하고 있으므로 여기서는 없앱니다.
-         * 달력에서 테두리가 쳐지는 칸은 오늘 하루뿐이어야 합니다.
-         */
+        /* 칸 상자 대신 격자선. 오늘은 날짜 동그라미 하나로 알립니다 —
+           칸까지 두르면 무엇이 오늘인지 도리어 흐려집니다. */
+        drawCalendarGrid(canvas, paint, width, MONTH_ALL_HEADER_HEIGHT, rowHeight, rows);
 
         for (int day = 1; day <= daysInMonth; day++) {
             int position = firstColumn + day - 1;
@@ -430,44 +491,25 @@ final class CalendarWidgetRenderer {
             float top = MONTH_ALL_HEADER_HEIGHT + row * rowHeight;
             float right = left + columnWidth;
             float bottom = top + rowHeight;
+            float centerX = left + columnWidth / 2f;
 
             JSONArray entry = days.optJSONArray(day - 1);
             String shiftKey = entry == null ? "" : entry.optString(0, "");
             String tag = entry == null ? "" : entry.optString(1, "");
-            String memo = memoText(entry);
+            String memo = memoText(entry).trim();
             boolean holiday = entry != null && entry.optInt(4, 0) == 1;
             JSONObject shift = shifts == null ? null : shifts.optJSONObject(shiftKey);
             int shiftColor = parseColor(
                     shift == null ? "#94a3b8" : shift.optString("color", "#94a3b8")
             );
-
-            RectF cell = new RectF(left + 3f, top + 3f, right - 3f, bottom - 3f);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(blendWithWhite(shiftColor, 0.10f));
-            canvas.drawRoundRect(cell, 10f, 10f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1f);
-            paint.setColor(COLOR_LINE);
-            canvas.drawRoundRect(cell, 10f, 10f, paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            int cellSave = canvas.save();
-            canvas.clipRect(cell.left + 1f, cell.top + 1f, cell.right - 1f, cell.bottom - 1f);
-
             boolean isToday = currentMonth && today.get(Calendar.DAY_OF_MONTH) == day;
 
-            paint.setTypeface(TYPEFACE_BOLD);
-            paint.setTextAlign(Paint.Align.LEFT);
-            paint.setTextSize(16f);
+            float dateY = top + 16f;
             if (isToday) {
-                /* 오늘 날짜는 동그라미를 채워 숫자를 흰색으로 씁니다.
-                   테두리만으로는 색이 깔린 칸 사이에서 눈에 띄지 않았습니다. */
+                paint.setStyle(Paint.Style.FILL);
                 paint.setColor(COLOR_BRAND);
-                canvas.drawCircle(left + 14f, top + 15.5f, 11.5f, paint);
+                canvas.drawCircle(centerX, dateY, 12f, paint);
                 paint.setColor(Color.WHITE);
-                paint.setTextAlign(Paint.Align.CENTER);
-                canvas.drawText(String.valueOf(day), left + 14f, top + 21f, paint);
-                paint.setTextAlign(Paint.Align.LEFT);
             } else {
                 paint.setColor(
                         holiday || column == 0
@@ -476,23 +518,31 @@ final class CalendarWidgetRenderer {
                                 ? COLOR_SATURDAY
                                 : COLOR_INK
                 );
-                canvas.drawText(String.valueOf(day), left + 9f, top + 21f, paint);
             }
+            paint.setTypeface(TYPEFACE_BOLD);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(15f);
+            canvas.drawText(
+                    String.valueOf(day),
+                    centerX,
+                    dateY - (paint.ascent() + paint.descent()) / 2f,
+                    paint
+            );
+
             if (!tag.isEmpty()) {
-                drawTag(canvas, paint, tag, right - 7f, top + 6f, false);
+                drawTag(canvas, paint, tag, right - 5f, top + 4f, false);
             }
 
-            float pillTop = top + 27f;
-            float pillHeight = Math.min(26f, Math.max(17f, rowHeight * 0.26f));
-            RectF pill = new RectF(left + 7f, pillTop, right - 7f, pillTop + pillHeight);
+            float pillTop = top + 31f;
+            float pillHeight = Math.min(24f, Math.max(17f, rowHeight * 0.2f));
+            RectF pill = new RectF(left + 3f, pillTop, right - 3f, pillTop + pillHeight);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(shiftColor);
-            canvas.drawRoundRect(pill, 8f, 8f, paint);
+            canvas.drawRoundRect(pill, 4f, 4f, paint);
             String shiftLabel = shift == null
                     ? "-"
                     : shift.optString("short", shift.optString("label", shiftKey));
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(TYPEFACE_BOLD);
             paint.setTextSize(13f);
             paint.setColor(Color.WHITE);
             canvas.drawText(
@@ -502,46 +552,69 @@ final class CalendarWidgetRenderer {
                     paint
             );
 
-            if (!memo.isEmpty()) {
-                float memoTop = pill.bottom + 4f;
-                float lineHeight = 12f;
-                int roomForLines = (int) Math.floor((bottom - 5f - memoTop) / lineHeight);
-                if (roomForLines >= 1) {
-                    /* 점을 먼저 찍어 두면 달력이 빽빽해도 메모가 있는 날을 바로 찾습니다. */
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(COLOR_MEMO);
-                    canvas.drawCircle(left + 11f, memoTop + 4.5f, 2.4f, paint);
-
-                    paint.setTypeface(TYPEFACE_BOLD);
-                    paint.setTextAlign(Paint.Align.LEFT);
-                    paint.setTextSize(10f);
-                    paint.setColor(COLOR_MEMO_TEXT);
-                    String[] lines = wrapMemo(
-                            paint,
-                            memo,
-                            columnWidth - 26f,
-                            Math.min(2, roomForLines)
-                    );
-                    for (int line = 0; line < lines.length; line++) {
-                        canvas.drawText(
-                                lines[line],
-                                left + 17f,
-                                memoTop + 8f + line * lineHeight,
-                                paint
-                        );
-                    }
-                }
+            if (memo.isEmpty()) {
+                continue;
             }
 
-            canvas.restoreToCount(cellSave);
+            int[] run = memoRun(days, day, daysInMonth);
+            boolean spans = run[1] > run[0];
+            float memoTop = pill.bottom + 3f;
 
-            /* 달력에서 테두리가 쳐지는 칸은 오늘뿐입니다. 숫자 동그라미와 함께 오늘을 못 놓치게 합니다. */
-            if (isToday) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.6f);
-                paint.setColor(COLOR_BRAND);
-                canvas.drawRoundRect(cell, 10f, 10f, paint);
+            if (spans) {
+                /* 며칠에 걸친 일정은 한 줄짜리 띠로 이어 그립니다. 이어지는 쪽은
+                   칸 밖으로 넘겨, 다음 칸의 띠가 덮으며 모서리 자국 없이 이어집니다. */
+                boolean joinsLeft = day > run[0] && column != 0;
+                boolean joinsRight = day < run[1] && column != 6;
+                boolean showsText = day == run[0] || column == 0;
+                float bandHeight = 15f;
+                if (memoTop + bandHeight > bottom - 3f) {
+                    continue;
+                }
+                RectF band = new RectF(
+                        joinsLeft ? left - 4f : left + 3f,
+                        memoTop,
+                        joinsRight ? right + 4f : right - 3f,
+                        memoTop + bandHeight
+                );
                 paint.setStyle(Paint.Style.FILL);
+                paint.setColor(COLOR_BRAND);
+                canvas.drawRoundRect(band, 4f, 4f, paint);
+                if (showsText) {
+                    paint.setTextAlign(Paint.Align.LEFT);
+                    paint.setTextSize(10f);
+                    paint.setColor(Color.WHITE);
+                    canvas.drawText(
+                            ellipsize(paint, memo, columnWidth - 12f),
+                            left + 6f,
+                            band.centerY() - (paint.ascent() + paint.descent()) / 2f,
+                            paint
+                    );
+                }
+                continue;
+            }
+
+            /* 하루짜리 메모는 칸에 남은 자리를 그대로 씁니다(웹과 같이 여러 줄). */
+            float lineHeight = 12f;
+            int roomForLines = (int) Math.floor((bottom - 4f - memoTop) / lineHeight);
+            if (roomForLines < 1) {
+                continue;
+            }
+            int lineCount = Math.min(3, roomForLines);
+            RectF box = new RectF(
+                    left + 3f,
+                    memoTop,
+                    right - 3f,
+                    Math.min(bottom - 3f, memoTop + lineCount * lineHeight + 4f)
+            );
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(COLOR_MEMO_BG);
+            canvas.drawRoundRect(box, 4f, 4f, paint);
+            paint.setTextAlign(Paint.Align.LEFT);
+            paint.setTextSize(10f);
+            paint.setColor(COLOR_MEMO_TEXT);
+            String[] lines = wrapMemo(paint, memo, columnWidth - 14f, lineCount);
+            for (int line = 0; line < lines.length; line++) {
+                canvas.drawText(lines[line], left + 7f, box.top + 11f + line * lineHeight, paint);
             }
         }
     }
@@ -1215,12 +1288,25 @@ final class CalendarWidgetRenderer {
         first.set(year, month, 1, 12, 0, 0);
         int firstColumn = first.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY;
         int daysInMonth = first.getActualMaximum(Calendar.DAY_OF_MONTH);
+        int rows = monthRows(firstColumn, daysInMonth);
         float columnWidth = WIDTH / 7f;
-        float rowHeight = (height - WEEK_HEIGHT) / (float) monthRows(firstColumn, daysInMonth);
+        float rowHeight = (height - WEEK_HEIGHT) / (float) rows;
 
         Calendar today = Calendar.getInstance();
         boolean currentMonth =
                 today.get(Calendar.YEAR) == year && today.get(Calendar.MONTH) == month;
+
+        /* 칸마다 테두리와 근무색 타일을 두르면 달력이 아니라 표로 보입니다.
+           웹 달력과 같이 격자선만 긋고, 색은 근무 칩이 들고 갑니다. */
+        drawCalendarGrid(canvas, paint, WIDTH, WEEK_HEIGHT, rowHeight, rows);
+
+        boolean compactCell = rowHeight < 60f;
+        float dateSize = compactCell ? 12.5f : 14f;
+        float dateCenterY = WEEK_HEIGHT + (compactCell ? 11f : 13f);
+        float dateRadius = compactCell ? 9f : 10.5f;
+        float chipTop = compactCell ? 21f : 25f;
+        float chipHeight = compactCell ? 15f : 17f;
+        float bandHeight = compactCell ? 12f : 13.5f;
 
         for (int day = 1; day <= daysInMonth; day++) {
             int position = firstColumn + day - 1;
@@ -1229,12 +1315,12 @@ final class CalendarWidgetRenderer {
             float left = column * columnWidth;
             float top = WEEK_HEIGHT + row * rowHeight;
             float right = left + columnWidth;
-            float bottom = top + rowHeight;
+            float centerX = left + columnWidth / 2f;
 
             JSONArray entry = days.optJSONArray(day - 1);
             String shiftKey = entry == null ? "" : entry.optString(0, "");
             String tag = entry == null ? "" : entry.optString(1, "");
-            String memo = memoText(entry);
+            String memo = memoText(entry).trim();
             boolean hasMemo = !memo.isEmpty()
                     || (entry != null && entry.optInt(3, 0) == 1);
             boolean holiday = entry != null && entry.optInt(4, 0) == 1;
@@ -1242,103 +1328,94 @@ final class CalendarWidgetRenderer {
             int shiftColor = parseColor(
                     shift == null ? "#94a3b8" : shift.optString("color", "#94a3b8")
             );
+            boolean isToday = currentMonth && today.get(Calendar.DAY_OF_MONTH) == day;
 
-            RectF cell = new RectF(left + 2.5f, top + 2f, right - 2.5f, bottom - 2.5f);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(blendWithWhite(shiftColor, 0.10f));
-            canvas.drawRoundRect(cell, 8f, 8f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(0.9f);
-            paint.setColor(COLOR_LINE);
-            canvas.drawRoundRect(cell, 8f, 8f, paint);
-            paint.setStyle(Paint.Style.FILL);
-
-            /*
-             * 낮은 위젯에서는 날짜, 근무 배지, 메모가 같은 세로 구간을 사용하지 않도록
-             * 셀을 세 구역으로 분리합니다. 모든 텍스트는 셀 안에서만 그려집니다.
-             */
-            boolean compactCell = rowHeight < 60f;
-            int cellSave = canvas.save();
-            canvas.clipRect(cell.left + 1f, cell.top + 1f, cell.right - 1f, cell.bottom - 1f);
-
-            paint.setTypeface(TYPEFACE_BOLD);
-            paint.setTextAlign(Paint.Align.LEFT);
-            paint.setTextSize(compactCell ? 12.5f : 14f);
-            paint.setColor(
-                    holiday || column == 0
-                            ? COLOR_SUNDAY
-                            : column == 6
-                            ? COLOR_SATURDAY
-                            : COLOR_INK
-            );
-            float dateBaseline = top + (compactCell ? 16f : 19f);
-            canvas.drawText(String.valueOf(day), left + 7f, dateBaseline, paint);
-
-            if (!tag.isEmpty()) {
-                drawTag(
-                        canvas,
-                        paint,
-                        tag,
-                        right - 6f,
-                        top + (compactCell ? 4f : 6f),
-                        compactCell
+            /* 날짜는 칸 가운데 위. 오늘은 꽉 찬 동그라미를 씌웁니다. */
+            float dateY = top + (dateCenterY - WEEK_HEIGHT);
+            if (isToday) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(COLOR_BRAND);
+                canvas.drawCircle(centerX, dateY, dateRadius, paint);
+                paint.setColor(Color.WHITE);
+            } else {
+                paint.setColor(
+                        holiday || column == 0
+                                ? COLOR_SUNDAY
+                                : column == 6
+                                ? COLOR_SATURDAY
+                                : COLOR_INK
                 );
             }
-
-            String shiftLabel = shift == null
-                    ? "-"
-                    : shift.optString("short", shift.optString("label", shiftKey));
-            float badgeTop = top + (compactCell ? 21f : 26f);
-            float memoBand = hasMemo ? (compactCell ? 13f : 16f) : 6f;
-            float badgeBottom = Math.min(
-                    badgeTop + (compactCell ? 18f : 22f),
-                    bottom - memoBand
-            );
-            badgeBottom = Math.max(badgeTop + 13f, badgeBottom);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(shiftColor);
-            RectF pill = new RectF(left + 6f, badgeTop, right - 6f, badgeBottom);
-            canvas.drawRoundRect(pill, compactCell ? 6f : 7f, compactCell ? 6f : 7f, paint);
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(compactCell ? 11f : 12.5f);
-            paint.setColor(Color.WHITE);
             paint.setTypeface(TYPEFACE_BOLD);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(dateSize);
             canvas.drawText(
-                    ellipsize(paint, trimLabel(shiftLabel), pill.width() - 8f),
-                    left + columnWidth / 2f,
-                    pill.centerY() - (paint.ascent() + paint.descent()) / 2f,
+                    String.valueOf(day),
+                    centerX,
+                    dateY - (paint.ascent() + paint.descent()) / 2f,
                     paint
             );
 
-            if (hasMemo) {
-                paint.setColor(COLOR_MEMO);
-                float memoBaseline = bottom - (compactCell ? 5f : 7f);
-                canvas.drawCircle(left + 9f, memoBaseline - 2.3f, compactCell ? 2f : 2.4f, paint);
-                boolean showMemoText = !memo.isEmpty()
-                        && rowHeight >= 49f
-                        && columnWidth >= 66f;
-                if (showMemoText) {
-                    paint.setTextAlign(Paint.Align.LEFT);
-                    paint.setTypeface(TYPEFACE_BOLD);
-                    paint.setTextSize(compactCell ? 7.4f : 8.6f);
-                    paint.setColor(COLOR_MEMO_TEXT);
-                    canvas.drawText(
-                            ellipsize(paint, memo, columnWidth - 22f),
-                            left + 14f,
-                            memoBaseline,
-                            paint
-                    );
-                }
+            if (!tag.isEmpty()) {
+                drawTag(canvas, paint, tag, right - 3f, top + 2f, true);
             }
 
-            canvas.restoreToCount(cellSave);
+            /* 근무 칩 — 칸 너비를 거의 다 쓰고 모서리는 각지게(웹과 같은 모양). */
+            String shiftLabel = shift == null
+                    ? "-"
+                    : shift.optString("short", shift.optString("label", shiftKey));
+            RectF chip = new RectF(left + 2f, top + chipTop, right - 2f, top + chipTop + chipHeight);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(shiftColor);
+            canvas.drawRoundRect(chip, 3f, 3f, paint);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(compactCell ? 10.5f : 11.5f);
+            paint.setColor(Color.WHITE);
+            canvas.drawText(
+                    ellipsize(paint, trimLabel(shiftLabel), chip.width() - 6f),
+                    centerX,
+                    chip.centerY() - (paint.ascent() + paint.descent()) / 2f,
+                    paint
+            );
 
-            if (currentMonth && today.get(Calendar.DAY_OF_MONTH) == day) {
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(2.4f);
-                paint.setColor(COLOR_BRAND);
-                canvas.drawRoundRect(cell, 8f, 8f, paint);
-                paint.setStyle(Paint.Style.FILL);
+            if (!hasMemo) {
+                continue;
+            }
+
+            /* 며칠에 걸친 일정은 날마다 같은 글을 되풀이하지 않고 하나의 띠로 잇습니다.
+               이어지는 쪽은 칸 밖으로 3f 넘겨 그려, 다음 칸의 띠가 그 위를 덮으면서
+               둥근 모서리 자국 없이 한 줄로 이어집니다. */
+            int[] run = memoRun(days, day, daysInMonth);
+            boolean spans = !memo.isEmpty() && run[1] > run[0];
+            boolean joinsLeft = spans && day > run[0] && column != 0;
+            boolean joinsRight = spans && day < run[1] && column != 6;
+            boolean showsText = !spans || day == run[0] || column == 0;
+
+            float bandTop = top + chipTop + chipHeight + 2f;
+            /* 칸이 낮으면 띠가 아래 줄을 침범한다 — 그럴 때는 아예 그리지 않는다. */
+            if (bandTop + bandHeight > top + rowHeight - 1.5f) {
+                continue;
+            }
+            RectF band = new RectF(
+                    joinsLeft ? left - 3f : left + 2f,
+                    bandTop,
+                    joinsRight ? right + 3f : right - 2f,
+                    bandTop + bandHeight
+            );
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(spans ? COLOR_BRAND : COLOR_MEMO);
+            canvas.drawRoundRect(band, 3f, 3f, paint);
+            if (showsText && !memo.isEmpty()) {
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setTypeface(TYPEFACE_BOLD);
+                paint.setTextSize(compactCell ? 8f : 9f);
+                paint.setColor(spans ? Color.WHITE : COLOR_MEMO_TEXT);
+                canvas.drawText(
+                        ellipsize(paint, memo, columnWidth - 10f),
+                        left + 5f,
+                        band.centerY() - (paint.ascent() + paint.descent()) / 2f,
+                        paint
+                );
             }
         }
     }

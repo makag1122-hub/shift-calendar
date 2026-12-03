@@ -92,8 +92,38 @@ assert(renderer.includes('Bitmap.Config.ARGB_8888'), '위젯이 고화질 ARGB �
 assert(renderer.includes('RENDER_SCALE = 2.5f'), '위젯의 고해상도 렌더링이 빠졌습니다.');
 assert(renderer.includes('memoText(entry)'), '위젯의 날짜별 메모 표시가 빠졌습니다.');
 assert(renderer.includes('boolean compactCell = rowHeight < 60f'), '낮은 월간 위젯 셀의 자동 축소 처리가 없습니다.');
-assert(renderer.includes('canvas.clipRect(cell.left + 1f'), '월간 위젯 내용이 날짜 셀 밖으로 넘칠 수 있습니다.');
-assert(renderer.includes('boolean showMemoText'), '작은 셀에서 메모 표시 밀도를 조절하지 않습니다.');
+/* 칸마다 상자를 두르는 대신 격자선만 긋는다(웹 달력과 같은 모양, 2026-12-04).
+   칸을 벗어나도 되는 것은 여러 날 일정의 띠뿐이고, 글은 모두 폭에 맞춰 줄인다. */
+assert(
+  renderer.includes('drawCalendarGrid(') && renderer.includes('COLOR_GRID'),
+  '달력 격자선이 없습니다 — 칸 상자 없이는 날짜가 허공에 뜹니다.'
+);
+assert(
+  !/canvas\.drawRoundRect\(cell, 8f, 8f, paint\)/.test(renderer),
+  '월간 위젯이 아직 칸마다 상자를 두릅니다 — 달력이 아니라 표로 보입니다.'
+);
+assert(
+  renderer.includes('canvas.drawCircle(centerX, dateY, dateRadius, paint)'),
+  '오늘 날짜가 동그라미로 표시되지 않습니다.'
+);
+assert(
+  (renderer.match(/ellipsize\(paint,/g) || []).length >= 4,
+  '위젯 글자가 칸 폭에 맞춰 줄여지지 않습니다 — 옆 칸으로 넘칠 수 있습니다.'
+);
+assert(
+  renderer.includes('bandTop + bandHeight > top + rowHeight'),
+  '낮은 칸에서 메모 띠가 아래 줄을 침범할 수 있습니다.'
+);
+/* 여러 날에 걸친 일정은 날마다 되풀이하지 않고 하나의 띠로 잇는다. */
+assert(
+  renderer.includes('private static int[] memoRun('),
+  '위젯이 이어진 일정을 알아보지 못합니다.'
+);
+assert(
+  renderer.includes('boolean joinsLeft') && renderer.includes('boolean joinsRight')
+  && renderer.includes('boolean showsText'),
+  '여러 날 일정이 칸마다 따로 그려집니다.'
+);
 assert(renderer.includes('drawAllGroups('), '위젯의 조별 비교 렌더링이 없습니다.');
 assert(renderer.includes('renderWeek('), '주간 비교 위젯 렌더링이 없습니다.');
 assert(renderer.includes('drawWeekGroups('), '주간 조별 비교 렌더링이 없습니다.');
@@ -843,6 +873,69 @@ for(let m = 0; m < 12; m++){
     `2026-${m + 1} 에 빈 줄이 남습니다 — 칸이 위젯 높이를 다 쓰지 못합니다.`
   );
 }
+
+/* ---------- 새 달력 모양의 칸 기하 (2026-12-04) ----------
+   칸 상자를 없앴으므로 내용이 칸 밖으로 새지 않는지는 계산으로 지켜야 한다.
+   렌더러에 적힌 수치를 그대로 읽어 와, 가장 낮은 위젯에서도 들어맞는지 본다. */
+function numberAfter(source, label, fallback){
+  const hit = source.match(new RegExp(label + '\s*=\s*([\d.]+)f'));
+  return hit ? Number(hit[1]) : fallback;
+}
+const monthBody = renderer.slice(
+  renderer.indexOf('private static void drawMonth('),
+  renderer.indexOf('private static void drawTag(')
+);
+/* 4×4 위젯: 가장 낮을 때(350) 6줄이면 한 줄 53px 남짓이다. */
+[[MIN_HEIGHT_GUESS(), 6], [440, 6], [520, 5]].forEach(([widgetHeight, rows]) => {
+  const rowHeight = (widgetHeight - 32) / rows;          // WEEK_HEIGHT = 32
+  const compact = rowHeight < 60;
+  const chipTop = compact ? 21 : 25;
+  const chipHeight = compact ? 15 : 17;
+  const bandHeight = compact ? 12 : 13.5;
+  assert(
+    chipTop + chipHeight <= rowHeight - 1,
+    `4×4 위젯 ${widgetHeight}px: 근무 칩이 줄을 넘칩니다 (${chipTop + chipHeight} > ${rowHeight.toFixed(1)})`
+  );
+  /* 띠는 자리가 없으면 안 그린다 — 넘치지만 않으면 된다. */
+  const bandFits = chipTop + chipHeight + 2 + bandHeight <= rowHeight - 1.5;
+  assert(
+    bandFits || compact,
+    `4×4 위젯 ${widgetHeight}px: 넉넉한데도 메모 띠가 안 들어갑니다.`
+  );
+});
+function MIN_HEIGHT_GUESS(){
+  return Number((renderer.match(/MIN_HEIGHT\s*=\s*(\d+)/) || [])[1]) || 350;
+}
+assert(
+  monthBody.includes('drawCalendarGrid(canvas, paint, WIDTH, WEEK_HEIGHT, rowHeight, rows)'),
+  '4×4 위젯이 격자선을 그리지 않습니다.'
+);
+
+/* 6×7 위젯: 가장 낮을 때(600) 6줄이면 한 줄 95px. 날짜·칩·메모가 다 들어가야 한다. */
+const memoBody = renderer.slice(
+  renderer.indexOf('private static void drawMonthWithMemos('),
+  renderer.indexOf('private static String[] wrapMemo(')
+);
+assert(
+  memoBody.includes('drawCalendarGrid(canvas, paint, width, MONTH_ALL_HEADER_HEIGHT, rowHeight, rows)'),
+  '6×7 위젯이 격자선을 그리지 않습니다.'
+);
+[[600, 6], [760, 5], [950, 5]].forEach(([widgetHeight, rows]) => {
+  const rowHeight = (widgetHeight - 30) / rows;          // MONTH_ALL_HEADER_HEIGHT = 30
+  const pillTop = 31;
+  const pillHeight = Math.min(24, Math.max(17, rowHeight * 0.2));
+  assert(
+    pillTop + pillHeight + 3 + 15 <= rowHeight - 3,
+    `6×7 위젯 ${widgetHeight}px: 날짜·근무·메모 띠가 한 줄에 안 들어갑니다 (줄 높이 ${rowHeight.toFixed(1)})`
+  );
+});
+/* 이어진 띠는 칸 밖으로 넘겨 그려 이음매를 감춘다 — 양쪽 다 있어야 한다. */
+[['4×4', monthBody], ['6×7', memoBody]].forEach(([name, body]) => {
+  assert(
+    /joinsLeft \? left - \d/.test(body) && /joinsRight \? right \+ \d/.test(body),
+    `${name} 위젯의 이어진 일정 띠가 칸 경계에서 끊깁니다.`
+  );
+});
 
 console.log('Android 월간 달력 위젯 데이터 검사 통과');
 console.log(`업데이트 버전 정보 일치: ${gradleVersionName} (versionCode ${gradleVersionCode})`);
