@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "1.24.3",
+  "versionCode": 31,
+  "versionName": "1.25.0",
   "apkUrl": "https://github.com/makag1122-hub/shift-calendar/releases/latest/download/shift-calendar-widget.apk",
-  "notes": "홈 화면 위젯의 날짜 칸이 빈 줄 없이 위젯 높이를 다 씁니다. 5주로 끝나는 달에서 맨 아래 한 줄이 비던 것을 고쳤습니다."
+  "notes": "홈 화면 위젯의 달력을 앱과 같은 모양으로 바꿨습니다. 칸을 두르던 상자 대신 격자선을 긋고, 날짜는 가운데에 오늘은 동그라미로 표시합니다. 며칠에 걸친 일정은 날마다 되풀이하지 않고 하나의 띠로 이어집니다."
 }
