@@ -650,19 +650,27 @@ function renderThemePick(){
 }
 
 /* 머리글의 '내 조' 줄 — 다섯 조를 모두 왼쪽에 펼쳐 두고, 점 색으로 오늘 근무까지 알려 준다. */
+/* 내 조는 칩 하나로만 보여 주고, 누르면 다음 조로 넘어간다.
+   다섯 개를 늘어놓으면 앱 이름·설정 버튼과 한 줄에 들어가지 않아 끝 조가 밀려났다.
+   홈 화면 위젯의 조 바꾸기 버튼도 같은 방식이라 손에 익는다.
+   한 번에 원하는 조로 가려면 설정의 '내 조'에서 고르면 된다. */
+function groupAfter(group){
+  const i = GROUPS.indexOf(normalizeGroup(group));
+  return GROUPS[(i + 1) % GROUPS.length];
+}
 function renderGroupBar(){
   const box = $('groupBarChips');
   if(!box) return;
-  const today = todayStr();
-  const selected = currentGroup();
-  box.innerHTML = GROUPS.map(group=>{
-    const t = st(shiftFor(today, group));
-    const color = t ? t.color : '#94a3b8';
-    const todayLabel = t ? t.label : '미설정';
-    return `<button type="button" class="group-chip${group===selected?' active':''}" data-group="${group}" style="--c:${color}" aria-pressed="${group===selected}" title="${group}조 · 오늘 ${escapeHtml(todayLabel)}">
-      <i aria-hidden="true"></i>${group}조
+  const group = currentGroup();
+  const t = st(shiftFor(todayStr(), group));
+  const color = t ? t.color : '#94a3b8';
+  const todayLabel = t ? t.label : '미설정';
+  const after = groupAfter(group);
+  const hint = `${group}조 · 오늘 ${todayLabel} — 누르면 ${after}조`;
+  box.innerHTML = `<button type="button" class="group-chip active" data-cycle-to="${after}" style="--c:${color}"
+      title="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}">
+      <i aria-hidden="true"></i>${group}조<b class="chip-next" aria-hidden="true">›</b>
     </button>`;
-  }).join('');
 }
 
 /* 탭에 맞는 영역만 남긴다. 비어 있는 영역(공휴일이 없는 달 등)은 data-tab-empty 로 알려 온다. */
@@ -2120,8 +2128,10 @@ function wire(){
     if(button) selectTab(button.dataset.tab);
   });
   $('groupBar').addEventListener('click', (e)=>{
-    const chip = e.target.closest('[data-group]');
-    if(chip) selectGroup(chip.dataset.group);
+    const chip = e.target.closest('[data-cycle-to]');
+    if(chip){ selectGroup(chip.dataset.cycleTo); return; }
+    const pick = e.target.closest('[data-group]');
+    if(pick) selectGroup(pick.dataset.group);
   });
   $('allGroupsGrid').addEventListener('click', (e)=>{
     const cell = e.target.closest('.all-group-cell');

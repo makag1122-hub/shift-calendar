@@ -576,4 +576,36 @@ assert(
   '이어진 띠의 번짐 폭이 칸 간격과 따로 놉니다.'
 );
 
+/* ---------- 머리글 한 줄: 로고·이름 · 내 조 · 설정 (사용자 제안 2026-12-04) ----------
+   조 다섯 개를 늘어놓으면 이름·설정과 한 줄에 못 들어가 끝 조가 밀려났다.
+   칩 하나만 두고 누르면 다음 조로 넘긴다(홈 화면 위젯과 같은 방식). */
+assert(
+  app.includes('function groupAfter('),
+  '조 칩을 눌러 다음 조로 넘기는 처리가 없습니다.'
+);
+assert(
+  /GROUPS\[\(i \+ 1\) % GROUPS\.length\]/.test(app),
+  '마지막 조에서 처음 조로 돌아오지 않습니다.'
+);
+const barRender = app.slice(app.indexOf('function renderGroupBar()'), app.indexOf('function applyTab()'));
+assert(
+  !/GROUPS\.map\(/.test(barRender) && barRender.includes('data-cycle-to'),
+  '머리글에 조가 여러 개 나열됩니다 — 이름·설정과 한 줄에 들어가지 않습니다.'
+);
+assert(
+  barRender.includes('chip-next'),
+  '누르면 다음 조로 간다는 표시가 없습니다.'
+);
+/* 한 번에 원하는 조로 가는 길은 설정에 남아 있어야 한다. */
+assert(
+  app.includes('function renderGroupPick()') && index.includes('id="setGroupPick"'),
+  '설정에서 조를 바로 고를 수 없습니다 — 칩만으로는 네 번 눌러야 합니다.'
+);
+/* 앱 이름과 로고는 머리글 한 줄 안에 있어야 한다(제 줄을 차지하면 달력이 줄어든다). */
+const headerTop = index.slice(index.indexOf('<div class="header-top">'), index.indexOf('</header>'));
+['brand-logo', '교대캘린더', 'id="groupBar"', 'id="btnSettings"'].forEach(part => assert(
+  headerTop.includes(part),
+  `머리글 한 줄에 ${part} 가 없습니다.`
+));
+
 console.log('달력 카드 정보 구조 검사 통과');

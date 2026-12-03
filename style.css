@@ -135,11 +135,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   margin:-2px 0;
 }
 .group-bar-chips::-webkit-scrollbar{ display:none; }
+/* 누르면 다음 조로 넘어간다는 표시 — 칩 하나만 두면 고를 수 있는 자리인지 안 보인다. */
+.chip-next{ margin-left:3px; font-size:13px; font-weight:900; opacity:.55; }
 .group-chip{
   flex:none;
   position:relative;
-  min-width:40px; min-height:30px;
-  padding:0 10px;
+  min-width:52px; min-height:30px;
+  padding:0 8px;
   border:1px solid color-mix(in srgb, var(--c, var(--brand)) 26%, var(--line));
   border-radius:10px;
   background:color-mix(in srgb, var(--c, var(--brand)) 8%, var(--mix));
@@ -163,16 +165,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 }
 .group-chip.active i{ background:color-mix(in srgb, var(--on-accent) 92%, transparent); }
 .group-chip:active{ transform:scale(.96); }
-.brand{ display:flex; align-items:center; gap:10px; min-width:0; }
+/* 앱 이름 — 조 칩·설정과 한 줄을 나눠 쓴다. 예전처럼 제 줄을 차지하면
+   달력이 쓸 높이를 매번 한 줄만큼 잃는다. 좁은 화면에서는 이름을 감추고
+   로고만 남겨, 조 칩 다섯 개가 가로로 밀리지 않게 한다. */
+.brand{ display:flex; align-items:center; gap:7px; min-width:0; flex:none; }
 .brand-logo{
   display:block;
-  width:32px;
-  height:32px;
-  border-radius:9px;
-  box-shadow:0 4px 12px rgba(24,35,63,.18);
+  width:26px;
+  height:26px;
+  border-radius:8px;
+  box-shadow:0 3px 9px rgba(24,35,63,.18);
 }
-.brand-text h1{ font-size: 19px; margin:0; letter-spacing:-.3px; }
-.brand-sub{ margin:0; font-size: 12px; color: var(--ink-soft); }
+.brand h1{
+  font-size: 15px; margin:0; letter-spacing:-.4px; white-space:nowrap;
+}
 
 .icon-btn{
   border:1px solid var(--line); background: color-mix(in srgb, var(--card) 92%, transparent); color: var(--ink);
@@ -840,11 +846,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
 
 @media (max-width: 430px){
   .app{ padding-left:9px; padding-right:9px; }
+  /* 360px 아래에서는 조 칩 다섯 개가 먼저다 — 이름은 접고 로고만 남긴다. */
   .calendar{ padding-inline:5px; }
-  /* 머리글이 두 줄(브랜드 + 내 조)이 되었으니 설명줄은 접는다. 제목만으로 충분하다. */
-  .brand-sub{ display:none; }
-  .brand-logo{ width:28px; height:28px; }
-  .brand-text h1{ font-size:17px; }
+  .brand-logo{ width:24px; height:24px; }
   .icon-btn{ width:34px; height:34px; font-size:16px; }
 }
 @media (max-width: 380px){
@@ -852,7 +856,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible{
   .tabbar button{ min-height:44px; }
   .tabbar button i{ font-size:15.5px; }
   .tabbar button span{ font-size:9.5px; }
-  .group-chip{ min-width:37px; padding:0 8px; font-size:12px; }
+  .group-chip{ min-width:48px; padding:0 7px; font-size:12px; }
+  .brand h1{ font-size:14px; }
   .team-board{ padding:10px; }
   .team-grid{ gap:5px; }
   .team-item{ min-height:58px; padding:7px 6px; }
